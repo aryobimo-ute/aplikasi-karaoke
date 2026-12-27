@@ -1,0 +1,7 @@
+Ikuti seluruh aturan yang tertulis di AI_RULES.md.
+- Selalu baca docs/PROGRESS.md dan docs/API_CONTRACT.md sebelum menulis kode.
+- Perbarui docs/PROGRESS.md setiap selesai satu fitur.
+- Jangan ubah API contract di docs/API_CONTRACT.md tanpa menyinkronkan semua komponen.
+- Kode dalam Bahasa Inggris, UI copy & dokumentasi dalam Bahasa Indonesia.
+- AI worker hanya memproses 1 job sekaligus demi keamanan VRAM 4GB (RTX 3050).
+- tv-app harus tetap berfungsi offline jika backend-worker mati (Skenario C).

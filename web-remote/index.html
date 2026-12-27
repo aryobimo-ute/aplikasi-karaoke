@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#020617" />
+  <title>KaraokeTV Remote</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #334155;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #e0e7ff;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col pb-24 selection:bg-indigo-500/30">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- 1. Header & Status Koneksi -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold tracking-tight truncate">KaraokeTV Remote</h1>
+          <p id="server-info" class="text-[11px] text-slate-400 truncate">Memeriksa server...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-set-name" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 active:scale-95 transition">
+          <span id="requester-label">HP Remote</span>
+        </button>
+        <div id="ws-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-medium">
+          <span id="ws-dot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+          <span id="ws-text" class="text-slate-300">Terputus</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- 2. Now Playing Mini Card -->
+    <section id="now-playing-card" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+      <div class="flex items-center gap-3.5">
+        <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-800 shrink-0 border border-slate-700/60">
+          <img id="np-thumb" src="" alt="" class="w-full h-full object-cover hidden" />
+          <div id="np-thumb-placeholder" class="w-full h-full flex items-center justify-center text-slate-500">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">Sedang Diputar</span>
+            <span id="np-mode-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
+            <span id="np-lyrics-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full"></span>
+          </div>
+          <h2 id="np-title" class="text-base font-bold text-white truncate">Belum ada lagu diputar</h2>
+          <p id="np-artist" class="text-xs text-slate-400 truncate">Pilih lagu dari tab Cari atau Library</p>
+        </div>
+      </div>
+
+      <!-- Timeline / Seek Bar -->
+      <div class="space-y-1.5 pt-1">
+        <input id="seek-slider" type="range" min="0" max="100" step="1000" value="0" class="w-full" />
+        <div class="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+          <span id="np-pos-time">00:00</span>
+          <span id="np-dur-time">00:00</span>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="flex items-center justify-center gap-3 pt-1">
+        <button id="btn-restart" type="button" title="Ulangi Lagu" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-200 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+          </svg>
+        </button>
+
+        <button id="btn-seek-back" type="button" title="Mundur 10 detik" class="px-3 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-bold text-slate-200 transition">
+          -10s
+        </button>
+
+        <button id="btn-play-toggle" type="button" title="Play / Pause" class="w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 flex items-center justify-center text-white shadow-lg shadow-indigo-600/30 transition">
+          <svg id="icon-play" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <svg id="icon-pause" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+          </svg>
+        </button>
+
+        <button id="btn-seek-fwd" type="button" title="Maju 10 detik" class="px-3 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-bold text-slate-200 transition">
+          +10s
+        </button>
+
+        <button id="btn-skip" type="button" title="Lagu Berikutnya" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-200 transition">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Pitch & Vocal Guide Controls -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">Nada (Pitch)</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-pitch-down" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-bold text-sm">-</button>
+            <span id="pitch-value" class="w-8 text-center text-sm font-semibold tabular-nums">0</span>
+            <button id="btn-pitch-up" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-bold text-sm">+</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5 flex flex-col justify-center gap-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-300">Vocal Guide</span>
+            <span id="vocal-vol-label" class="text-slate-400 tabular-nums">0%</span>
+          </div>
+          <input id="vocal-slider" type="range" min="0" max="100" step="5" value="0" class="w-full" />
+        </div>
+
+        <div class="sm:col-span-2 bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-medium text-slate-300">Mode Lirik</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-lyric-mode="sweep" class="lyric-mode-btn px-2.5 h-8 rounded-lg bg-indigo-600 text-white font-semibold text-xs transition">Sweep</button>
+            <button type="button" data-lyric-mode="sync" class="lyric-mode-btn px-2.5 h-8 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 font-semibold text-xs transition">Sync</button>
+            <button type="button" data-lyric-mode="full_scroll" class="lyric-mode-btn px-2.5 h-8 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 font-semibold text-xs transition">Full Scroll</button>
+          </div>
+        </div>
+
+        <div class="sm:col-span-2 bg-slate-950/60 border border-slate-800/80 rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-medium text-slate-300">Offset Lirik</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-offset-m5" type="button" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-semibold text-xs">-5s</button>
+            <button id="btn-offset-down" type="button" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-semibold text-xs">-0.5s</button>
+            <button id="btn-offset-reset" type="button" title="Reset Offset ke 0.0s" class="min-w-[54px] px-2 h-8 rounded-lg bg-slate-900 border border-slate-700 hover:bg-slate-800 text-center text-xs font-semibold tabular-nums text-sky-300">0.0s</button>
+            <button id="btn-offset-up" type="button" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-semibold text-xs">+0.5s</button>
+            <button id="btn-offset-p5" type="button" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 font-semibold text-xs">+5s</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Tab Views -->
+    <!-- TAB: CARI LAGU -->
+    <section id="tab-search" class="space-y-3">
+      <form id="search-form" class="flex gap-2">
+        <div class="relative flex-1">
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Cari lagu atau artis di YouTube..."
+            class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            required
+          />
+          <svg class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+          </svg>
+        </div>
+        <button type="submit" id="btn-search-submit" class="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-sm font-semibold text-white shrink-0 transition">
+          Cari
+        </button>
+      </form>
+
+      <div id="search-status" class="hidden text-center py-6 text-sm text-slate-400"></div>
+      <div id="search-results" class="space-y-2.5">
+        <div class="text-center py-10 text-slate-500 text-sm">
+          Ketik judul lagu atau nama penyanyi untuk mencari di YouTube.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: ANTREAN (QUEUE) -->
+    <section id="tab-queue" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-300">Antrean Berikutnya (<span id="queue-count">0</span>)</h3>
+        <button id="btn-refresh-queue" type="button" class="text-xs text-indigo-400 hover:text-indigo-300">Muat Ulang</button>
+      </div>
+      <div id="queue-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- TAB: LIBRARY CACHED (HD AI) -->
+    <section id="tab-cache" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-300">Library HD AI (<span id="cache-count">0</span>)</h3>
+          <p class="text-[11px] text-slate-500">Siap putar instan tanpa menunggu pemrosesan AI</p>
+        </div>
+        <button id="btn-refresh-cache" type="button" class="text-xs text-indigo-400 hover:text-indigo-300">Muat Ulang</button>
+      </div>
+      <div id="cache-list" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800">
+    <div class="max-w-xl mx-auto grid grid-cols-3 h-16">
+      <button type="button" data-tab="search" class="nav-tab flex flex-col items-center justify-center gap-1 text-indigo-400 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+        </svg>
+        <span class="text-[11px]">Cari Lagu</span>
+      </button>
+
+      <button type="button" data-tab="queue" class="nav-tab relative flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 font-medium">
+        <div class="relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" />
+          </svg>
+          <span id="nav-queue-badge" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+        </div>
+        <span class="text-[11px]">Antrean</span>
+      </button>
+
+      <button type="button" data-tab="cache" class="nav-tab flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-200 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+        </svg>
+        <span class="text-[11px]">Library HD AI</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-white">Hapus dari Library HD AI?</h3>
+      <p id="confirm-modal-text" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
+          Batal
+        </button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/remote-assets/app.js?v=20261227-6"></script>
+</body>
+</html>
